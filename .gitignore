@@ -1,0 +1,4 @@
+.venv/
+dados/
+avaliacao/perguntas.json
+__pycache__/
