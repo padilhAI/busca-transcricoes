@@ -38,3 +38,7 @@ python3 -m venv .venv && .venv/bin/pip install fastembed numpy
 `perguntas.txt` takes one question per line: `part of the video name | mm:ss | question`.
 
 The video editing agent in my workflow calls `buscar --arquivo` to jump to the passage a correction request talks about ("swap it for the part where he explains pricing").
+
+## License
+
+MIT
