@@ -25,6 +25,7 @@ import numpy as np
 
 AQUI = Path(__file__).resolve().parent
 BANCO = AQUI / 'dados' / 'indice.db'
+CACHE_MODELO = AQUI / 'dados' / 'modelo'   # na pasta temporária do sistema o macOS apaga e o modelo baixava de novo
 MODELO = 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2'
 SEG_MIN, SEG_MAX, PAL_MAX = 30.0, 60.0, 160
 DUR_MIN = 120          # transcrição com menos fala que isto (s) fica de fora: quase sempre é teste
@@ -167,7 +168,7 @@ def embutir(textos):
     global _modelo
     if _modelo is None:
         from fastembed import TextEmbedding
-        _modelo = TextEmbedding(MODELO)
+        _modelo = TextEmbedding(MODELO, cache_dir=str(CACHE_MODELO))
     v = np.array(list(_modelo.embed(list(textos))), dtype=np.float32)
     return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
 
