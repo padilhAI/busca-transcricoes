@@ -108,5 +108,25 @@ class Gabarito(unittest.TestCase):
         self.assertIn('2 vídeos', str(e.exception.code))
 
 
+class Modelo(unittest.TestCase):
+    def test_modelo_guardado_em_dados_nao_no_temp(self):
+        """O cache padrão do fastembed fica na pasta temporária, que o sistema limpa: o modelo baixava de novo."""
+        import sys, types
+        from unittest import mock
+        chamadas = []
+
+        class Falso:
+            def __init__(self, nome, **k):
+                chamadas.append(k)
+
+            def embed(self, textos):
+                return [[1.0, 0.0] for _ in textos]
+
+        with mock.patch.dict(sys.modules, {'fastembed': types.SimpleNamespace(TextEmbedding=Falso)}), \
+                mock.patch.object(busca, '_modelo', None):
+            busca.embutir(['oi'])
+        self.assertEqual(chamadas, [{'cache_dir': str(busca.AQUI / 'dados' / 'modelo')}])
+
+
 if __name__ == '__main__':
     unittest.main()
