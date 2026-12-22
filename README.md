@@ -1,10 +1,12 @@
-# busca-transcricoes
+<h1><img src="docs/banner.png" alt="busca-transcricoes: ask in your own words and get the video and the minute. Search by meaning and by exact words, on your own machine."></h1>
 
 Search video transcripts by meaning, on your own machine, at no cost. Ask "when does he talk about pricing" and get the video and the minute, even when the speaker never says "pricing".
 
 Built to find clips in hours of recorded talks (courses, mentoring calls, podcasts) that were already transcribed for editing. Code and messages are in Portuguese; this page is the English summary.
 
 ## How it works
+
+![Flow: transcripts are read, chunked and stored in a SQLite index; a question is searched by meaning and by exact words, the two rankings are merged, and the answer is a video and a minute.](docs/how-it-works.png)
 
 1. **Read** every transcript it finds: Deepgram JSON, word lists with timestamps (Whisper/ElevenLabs style) and `.srt`. The same speech copied to another disk or transcribed twice is indexed once: the key is the normalized text, not the file bytes, and a re-transcription that shares half or more of its 3-word sequences with an indexed video is skipped; tests and clips under 2 minutes are skipped.
 2. **Chunk** into 30–60 s passages that end on a full sentence, with one sentence of overlap so an idea is not cut in half.
