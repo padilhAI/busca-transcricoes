@@ -28,6 +28,7 @@ BANCO = AQUI / 'dados' / 'indice.db'
 CACHE_MODELO = AQUI / 'dados' / 'modelo'   # na pasta temporária do sistema o macOS apaga e o modelo baixava de novo
 MODELO = 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2'
 SEG_MIN, SEG_MAX, PAL_MAX = 30.0, 60.0, 160
+COPIA_MIN = 0.5        # semelhança (0 a 1) a partir da qual duas transcrições são a mesma fala: vídeos diferentes dão até 0,03
 DUR_MIN = 120          # transcrição com menos fala que isto (s) fica de fora: quase sempre é teste
 PADROES = ('transcricao-*.json', 'transcricao.json', 'transcript-*.json', 'raw-transcript.json', '*.srt')
 IGNORAR = re.compile(r'/edicoes-\d|/_teste|/\._|test-transcript|transcricao-antes-limpar|SRT_CORTES|'
@@ -178,6 +179,8 @@ def indexar(pastas):
     db = abrir()
     achados = achar(pastas)
     novos, pulados = 0, Counter()
+    conhecidas = [(r, ternas(' '.join(t for t, in db.execute('select texto from trechos where sha=? order by inicio', (sha,)))))
+                  for sha, r in db.execute('select sha, rotulo from fontes').fetchall()]
     for f in achados:
         try:
             fr, nome = ler(f)
@@ -191,9 +194,17 @@ def indexar(pastas):
             pulados['nome de teste'] += 1
             continue
         # a chave é o texto, não os bytes: a mesma fala transcrita de novo ou copiada para outro disco entra uma vez só
-        sha = hashlib.sha1(norm(' '.join(x[2] for x in fr)).encode()).hexdigest()
+        texto = ' '.join(x[2] for x in fr)
+        sha = hashlib.sha1(norm(texto).encode()).hexdigest()
         if db.execute('select 1 from fontes where sha=?', (sha,)).fetchone():
             pulados['cópia de outro já indexado'] += 1
+            continue
+        # a mesma fala transcrita de novo muda algumas palavras e passaria pela chave acima
+        digital = ternas(texto)
+        igual = next((r for r, t in conhecidas if semelhanca(digital, t) >= COPIA_MIN), None)
+        if igual:
+            pulados['quase igual a outro já indexado'] += 1
+            print('pulado: %s é quase igual a %s' % (rotulo(f, nome), igual))
             continue
         tr = trechos(fr)
         vet = embutir(t[2] for t in tr)
@@ -201,10 +212,21 @@ def indexar(pastas):
         db.executemany('insert into trechos (sha, inicio, fim, texto, vetor) values (?,?,?,?,?)',
                        [(sha, a, b, t, v.tobytes()) for (a, b, t), v in zip(tr, vet)])
         db.commit()
+        conhecidas.append((rotulo(f, nome), digital))
         novos += 1
         print('indexado: %s — %d trechos, %s' % (rotulo(f, nome), len(tr), mmss(fr[-1][1])))
     print('%d arquivos achados, %d novos%s. Total: %s' % (
         len(achados), novos, ''.join('; %d %s' % (n, k) for k, n in pulados.items()), info_txt(db)))
+
+
+def ternas(texto):
+    """Conjunto de sequências de 3 palavras: a impressão digital de uma fala."""
+    w = norm(texto).split()
+    return {tuple(w[i:i + 3]) for i in range(len(w) - 2)}
+
+
+def semelhanca(a, b):
+    return len(a & b) / len(a | b) if a and b else 0.0
 
 
 def info_txt(db):

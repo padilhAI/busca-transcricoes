@@ -6,7 +6,7 @@ Built to find clips in hours of recorded talks (courses, mentoring calls, podcas
 
 ## How it works
 
-1. **Read** every transcript it finds: Deepgram JSON, word lists with timestamps (Whisper/ElevenLabs style) and `.srt`. The same speech copied to another disk or transcribed twice is indexed once (the key is the normalized text, not the file bytes); tests and clips under 2 minutes are skipped.
+1. **Read** every transcript it finds: Deepgram JSON, word lists with timestamps (Whisper/ElevenLabs style) and `.srt`. The same speech copied to another disk or transcribed twice is indexed once: the key is the normalized text, not the file bytes, and a re-transcription that shares half or more of its 3-word sequences with an indexed video is skipped; tests and clips under 2 minutes are skipped.
 2. **Chunk** into 30–60 s passages that end on a full sentence, with one sentence of overlap so an idea is not cut in half.
 3. **Embed** each passage with a multilingual sentence model that runs locally ([fastembed](https://github.com/qdrant/fastembed), ONNX, `paraphrase-multilingual-MiniLM-L12-v2`) and store the vectors in SQLite.
 4. **Rank** by meaning (cosine similarity) and by exact words (BM25), merged with reciprocal rank fusion, so names and numbers still win when they matter.
@@ -21,6 +21,7 @@ Measured with `busca.py avaliar` on a set of 20 paraphrased questions, each poin
 |---|---|---|---|
 | 4 videos, 2.5 h | 80% | 85% | **95%** (MRR 0.77) |
 | 20 videos, 21.8 h | 75% | 75% | **90%** (MRR 0.73) |
+| 37 videos, 29.2 h | 70% | 75% | **85%** (MRR 0.73) |
 
 The questions were written from sampled passages, so real queries will likely score a little lower. A set of real questions is the next measurement.
 
@@ -32,7 +33,7 @@ python3 -m venv .venv && .venv/bin/pip install fastembed numpy
 .venv/bin/python busca.py buscar "quanto custa o curso" -k 5    # top 5 passages with video and time
 .venv/bin/python busca.py buscar "..." --arquivo transcricao.json --json   # one file, no index
 .venv/bin/python busca.py avaliar perguntas.txt                # hit@5 and MRR per mode
-.venv/bin/python -m unittest test_busca                        # 11 tests, no model needed
+.venv/bin/python -m unittest test_busca                        # 15 tests, no model needed
 ```
 
 `perguntas.txt` takes one question per line: `part of the video name | mm:ss | question`.
