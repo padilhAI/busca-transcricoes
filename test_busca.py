@@ -43,6 +43,11 @@ class Leitura(unittest.TestCase):
         self.assertEqual([f[2] for f in fr], ['Oi gente.', 'Tudo bem?'])
         self.assertEqual(nome, 'Aula 3')
 
+    def test_lista_de_palavras_solta_sem_objeto_em_volta(self):
+        fr, nome = busca.ler(self.grava('transcricao-b.json', palavras('Oi gente. Tudo bem?')))
+        self.assertEqual([f[2] for f in fr], ['Oi gente.', 'Tudo bem?'])
+        self.assertIsNone(nome)
+
     def test_nome_vem_do_audio_de_origem(self):
         p = self.grava('v1/raw-transcript.json', {'source_media': 'C:\\Videos\\Como usar IA.mp3', 'words': palavras('Oi.')})
         self.assertEqual(busca.ler(p)[1], 'Como usar IA')
@@ -126,6 +131,39 @@ class Modelo(unittest.TestCase):
                 mock.patch.object(busca, '_modelo', None):
             busca.embutir(['oi'])
         self.assertEqual(chamadas, [{'cache_dir': str(busca.AQUI / 'dados' / 'modelo')}])
+
+
+class Copias(unittest.TestCase):
+    FALA = ' '.join('palavra%d assunto%d fala%d.' % (i, i * 7 % 101, i * 3 % 89) for i in range(150))
+
+    def indexa(self, *falas):
+        """Indexa cada fala como um arquivo, sem o modelo, e devolve os rótulos que entraram."""
+        import contextlib, io
+        from unittest import mock
+        import numpy as np
+        with tempfile.TemporaryDirectory() as t:
+            for i, fala in enumerate(falas):
+                p = Path(t) / ('aula%d' % i) / 'transcricao-a.json'
+                p.parent.mkdir()
+                p.write_text(json.dumps(palavras(fala)), encoding='utf-8')
+            with mock.patch.object(busca, 'BANCO', Path(t) / 'dados' / 'i.db'), \
+                    mock.patch.object(busca, 'embutir', lambda ts: np.zeros((len(list(ts)), 2), dtype=np.float32)), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                busca.indexar([t])
+                busca.indexar([t])   # rodar de novo não pode mudar nada
+                db = busca.abrir()
+                try:
+                    return [r for r, in db.execute('select rotulo from fontes order by rotulo')]
+                finally:
+                    db.close()
+
+    def test_retranscricao_com_palavras_trocadas_entra_uma_vez(self):
+        outra = ' '.join('trocada' if i % 20 == 0 else w for i, w in enumerate(self.FALA.split()))
+        self.assertEqual(self.indexa(self.FALA, outra), ['aula0 / a'])
+
+    def test_falas_diferentes_entram_as_duas(self):
+        self.assertEqual(self.indexa(self.FALA, self.FALA.replace('palavra', 'termo').replace('fala', 'ideia')),
+                         ['aula0 / a', 'aula1 / a'])
 
 
 if __name__ == '__main__':
