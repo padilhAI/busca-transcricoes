@@ -109,9 +109,10 @@ def ler(caminho):
         return frases_deepgram(d), None
     ws = d.get('words') if isinstance(d, dict) else d
     if isinstance(ws, list) and ws and {'start', 'end', 'word'} <= set(ws[0]):
-        nome = (d.get('source') or {}).get('name') if isinstance(d.get('source'), dict) else None
-        if not nome and d.get('source_media'):
-            nome = re.split(r'[\\/]', d['source_media'])[-1].rsplit('.', 1)[0]
+        info = d if isinstance(d, dict) else {}
+        nome = info['source'].get('name') if isinstance(info.get('source'), dict) else None
+        if not nome and info.get('source_media'):
+            nome = re.split(r'[\\/]', info['source_media'])[-1].rsplit('.', 1)[0]
         return frases_palavras(ws), nome
     raise ValueError('formato desconhecido')
 

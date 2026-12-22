@@ -43,6 +43,11 @@ class Leitura(unittest.TestCase):
         self.assertEqual([f[2] for f in fr], ['Oi gente.', 'Tudo bem?'])
         self.assertEqual(nome, 'Aula 3')
 
+    def test_lista_de_palavras_solta_sem_objeto_em_volta(self):
+        fr, nome = busca.ler(self.grava('transcricao-b.json', palavras('Oi gente. Tudo bem?')))
+        self.assertEqual([f[2] for f in fr], ['Oi gente.', 'Tudo bem?'])
+        self.assertIsNone(nome)
+
     def test_nome_vem_do_audio_de_origem(self):
         p = self.grava('v1/raw-transcript.json', {'source_media': 'C:\\Videos\\Como usar IA.mp3', 'words': palavras('Oi.')})
         self.assertEqual(busca.ler(p)[1], 'Como usar IA')
